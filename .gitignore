@@ -1,0 +1,7 @@
+__pycache__/
+*.wav
+*.flac
+*.m4a
+*.mp3
+*.onnx
+users/

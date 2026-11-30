@@ -1,0 +1,12 @@
+#!/bin/sh
+# Called by pam_exec. Records and checks as the user who is logging in, so the recorder can reach
+# that user's audio server (PipeWire/PulseAudio sockets live in /run/user/<uid>).
+# Exit 0 = voice matched (PAM_SUCCESS). Anything else: PAM moves on to the password.
+[ -n "$PAM_USER" ] || exit 1
+uid=$(id -u "$PAM_USER" 2>/dev/null) || exit 1
+BIN=/usr/local/bin/voiceprint
+if [ "$(id -u)" = 0 ] && [ "$uid" != 0 ]; then
+  exec runuser -u "$PAM_USER" -- env XDG_RUNTIME_DIR="/run/user/$uid" HOME="$(getent passwd "$PAM_USER" | cut -d: -f6)" \
+    "$BIN" verify --user "$PAM_USER"
+fi
+exec env XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$uid}" "$BIN" verify --user "$PAM_USER"

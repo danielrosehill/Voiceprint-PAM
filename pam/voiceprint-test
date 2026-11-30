@@ -1,0 +1,5 @@
+# /etc/pam.d/voiceprint-test: a PAM service used only for testing (`pamtester voiceprint-test $USER authenticate`).
+# Nothing else uses it, so a mistake here cannot lock you out.
+auth    sufficient  pam_exec.so quiet stdout /usr/local/lib/voiceprint/pam-voiceprint
+auth    requisite   pam_deny.so
+account required    pam_permit.so

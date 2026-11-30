@@ -1,0 +1,18 @@
+[project]
+name = "voiceprint-pam"
+version = "1.0"
+description = "Voice as a login factor on Linux: PAM (pam_exec) speaker verification with sherpa-onnx WeSpeaker embeddings"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = ["sherpa-onnx>=1.12", "numpy>=1.24"]
+
+[project.scripts]
+voiceprint = "voiceprint_pam.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["voiceprint_pam"]
