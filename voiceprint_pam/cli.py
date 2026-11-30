@@ -101,10 +101,24 @@ def read_wav(path: str):
     return x
 
 
-def record(seconds: float, cfg: dict):
+def as_user_prefix(user: str | None) -> tuple[list[str], int | None]:
+    """When running as root (e.g. `sudo voiceprint enroll`), record as the real user: the PipeWire /
+    PulseAudio socket lives in that user's /run/user/<uid> and root cannot reach it (2026-11-30:
+    "recording failed" on the first real enrolment). Returns the command prefix and the uid."""
+    import pwd
+    if os.geteuid() != 0 or not user or user == "root":
+        return [], None
+    pw = pwd.getpwnam(user)
+    return ["runuser", "-u", user, "--", "env", f"XDG_RUNTIME_DIR=/run/user/{pw.pw_uid}", f"HOME={pw.pw_dir}"], pw.pw_uid
+
+
+def record(seconds: float, cfg: dict, user: str | None = None):
+    prefix, uid = as_user_prefix(user)
     with tempfile.TemporaryDirectory() as d:
+        if uid is not None:
+            os.chown(d, uid, -1)  # the recorder runs as the user and must be able to write here
         out = os.path.join(d, "sample.wav")
-        subprocess.run(recorder_cmd(cfg["recorder"], out, seconds), stdout=subprocess.DEVNULL,
+        subprocess.run(prefix + recorder_cmd(cfg["recorder"], out, seconds), stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL, timeout=seconds + 10)
         if not os.path.exists(out) or os.path.getsize(out) < 1000:
             raise RuntimeError("recording failed (no microphone, or no access to the audio server)")
@@ -198,11 +212,13 @@ def cmd_enroll(a):
         phrases = random.sample(PHRASES, a.samples)
         for i, ph in enumerate(phrases, 1):
             input(f"[{i}/{a.samples}] Press Enter, then read aloud: \"{ph}\" ")
-            x = record(a.seconds, cfg)
+            print(f"  recording {a.seconds:g} s...", flush=True)
+            x = record(a.seconds, cfg, a.user)
             if dbfs(x) <= cfg["min_rms_dbfs"]:
-                print("  too quiet, skipped (check the microphone)")
+                print(f"  too quiet ({dbfs(x):.0f} dBFS), skipped: check the microphone")
                 continue
             samples.append(embed(x))
+            print(f"  ok ({dbfs(x):.0f} dBFS)")
     if len(samples) < 3:
         raise SystemExit("not enough usable samples (need 3 or more)")
     E = np.array(samples)
@@ -229,7 +245,7 @@ def cmd_test(a):
         x = read_wav(a.file)
     else:
         input("Press Enter, then say anything for a few seconds ")
-        x = record(cfg["record_seconds"], cfg)
+        x = record(cfg["record_seconds"], cfg, a.user)
     print(f"level {dbfs(x):.1f} dBFS, score {score(x, a.user):.3f} (threshold {cfg['threshold']})")
 
 
@@ -242,7 +258,7 @@ def cmd_verify(a):
             x = read_wav(a.file)
         else:
             say("Voiceprint: speak now...")
-            x = record(cfg["record_seconds"], cfg)
+            x = record(cfg["record_seconds"], cfg, a.user)
         if dbfs(x) <= cfg["min_rms_dbfs"]:
             say("Voiceprint: heard nothing.")
             sys.exit(1)

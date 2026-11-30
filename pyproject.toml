@@ -1,6 +1,6 @@
 [project]
 name = "voiceprint-pam"
-version = "1.0"
+version = "1.1"
 description = "Voice as a login factor on Linux: PAM (pam_exec) speaker verification with sherpa-onnx WeSpeaker embeddings"
 readme = "README.md"
 license = "MIT"
